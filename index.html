@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pixel Girls - Complete</title>
+    <style>
+        :root { --gold: #ffd700; --red: #ee3333; --blue: #007aff; --pink: #ff2d55; --bg: #f8f8f8; }
+        body { background: var(--bg); font-family: sans-serif; text-align: center; margin: 0; padding: 10px; }
+        .area { background: #fff; padding: 15px; border-radius: 12px; border: 2px solid #ddd; margin-bottom: 15px; }
+        .pixel-art { width: 70px; height: 70px; image-rendering: pixelated; margin: 0 auto; display: block; }
+        .card { 
+            background: #fff; border: 6px solid #444; border-radius: 10px; padding: 4px; 
+            display: inline-block; width: 100px; position: relative; margin: 2px;
+        }
+        .card.r { border-color: var(--red); }
+        .card.ssr { border-color: var(--gold); }
+        .card.selected { outline: 4px solid #00ff88; transform: scale(0.9); }
+        .btn { background: var(--pink); border: none; color: #fff; padding: 12px; border-radius: 8px; font-weight: bold; width: 100%; margin: 5px 0; box-shadow: 0 4px 0 #b30053; }
+        .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #b30053; }
+        #partyList { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; max-height: 250px; overflow-y: auto; }
+        #party-slots { display: flex; justify-content: space-around; background: #eee; padding: 10px; border-radius: 10px; margin: 10px 0; min-height: 90px; }
+        .name-tag { font-size: 9px; font-weight: bold; height: 2.2em; overflow: hidden; line-height: 1.1; margin-top: 4px; }
+    </style>
+</head>
+<body>
+    <div class="area">
+        <div style="font-weight:bold;">💎 CRYSTAL: <span id="money">3000</span></div>
+        <button class="btn" style="background:#555; box-shadow:0 4px 0 #222;" onclick="earnMoney()">修行してクリスタルGET</button>
+    </div>
+    <div class="area">
+        <div id="party-slots"></div>
+        <button class="btn" id="battleBtn" onclick="startBattle()" disabled>このパーティで戦う！</button>
+    </div>
+    <div style="display:flex; gap:10px; margin-bottom:10px;">
+        <button class="btn" style="background:var(--blue); box-shadow:0 4px 0 #005bb5;" onclick="gacha(1)">1回召喚</button>
+        <button class="btn" style="background:var(--gold); color:#000; box-shadow:0 4px 0 #ccaa00;" onclick="gacha(10)">10連召喚</button>
+    </div>
+    <div id="partyList"></div>
+
+<script>
+    let money = 3000, myGirls = [], selectedIds = [];
+    const lNames = ["星野", "如月", "白銀", "不知火", "鳳凰", "九条", "天草", "御剣", "月詠", "神楽"];
+    const fNames = ["ルナ", "ヒカリ", "ミウ", "シア", "カレン", "レイ", "アリス", "ノア", "エマ", "リン"];
+    const titles = ["伝説の", "輝く", "闇の", "聖なる", "真の"];
+
+    function createGirlSVG(hair, type) {
+        return `<svg viewBox="0 0 32 32" class="pixel-art">
+            <rect x="5" y="10" width="22" height="18" fill="#000"/><rect x="6" y="11" width="20" height="16" fill="${hair}"/>
+            <rect x="11" y="24" width="10" height="6" fill="#000"/><rect x="12" y="25" width="8" height="4" fill="#fff"/>
+            <rect x="8" y="9" width="16" height="17" fill="#000"/><rect x="9" y="10" width="14" height="15" fill="#ffe0bd"/>
+            <rect x="8" y="9" width="16" height="6" fill="#000"/><rect x="9" y="10" width="14" height="4" fill="${hair}"/>
+            <rect x="11" y="18" width="3" height="2" fill="#000"/><rect x="18" y="18" width="3" height="2" fill="#000"/>
+            <rect x="10" y="22" width="2" height="1" fill="#ffb2b2"/><rect x="20" y="22" width="2" height="1" fill="#ffb2b2"/>
+            ${type === 1 ? `<rect x="24" y="18" width="4" height="8" fill="#000"/><rect x="25" y="19" width="2" height="6" fill="${hair}"/>` : ''}
+        </svg>`;
+    }
+
+    function generate() {
+        const r = Math.random();
+        const rarity = r < 0.1 ? 'ssr' : (r < 0.4 ? 'r' : 'n');
+        let name = lNames[Math.floor(Math.random()*10)] + " " + fNames[Math.floor(Math.random()*10)];
+        if(rarity === 'ssr') name = titles[Math.floor(Math.random()*5)] + name;
+        const colors = ["#4488ff", "#ffd700", "#ff4444", "#ff88cc", "#66ccff", "#ffffff"];
+        return { name, rarity, hair: colors[Math.floor(Math.random()*6)], type: Math.floor(Math.random()*2), id: Date.now() + Math.random() };
+    }
+
+    function gacha(n) {
+        if(money < n*100) return alert("クリスタル不足！");
+        money -= n*100;
+        for(let i=0; i<n; i++) myGirls.push(generate());
+        update();
+    }
+
+    function update() {
+        document.getElementById("money").innerText = money;
+        const list = document.getElementById("partyList");
+        list.innerHTML = "";
+        myGirls.slice().reverse().forEach(c => {
+            const div = document.createElement("div");
+            div.className = `card ${c.rarity} ${selectedIds.includes(c.id)?'selected':''}`;
+            div.innerHTML = createGirlSVG(c.hair, c.type) + `<div class="name-tag">${c.name}</div>`;
+            div.onclick = () => {
+                const i = selectedIds.indexOf(c.id);
+                if(i > -1) selectedIds.splice(i, 1);
+                else if(selectedIds.length < 3) selectedIds.push(c.id);
+                update();
+            };
+            list.appendChild(div);
+        });
+        const slots = document.getElementById("party-slots");
+        slots.innerHTML = "";
+        selectedIds.forEach(id => {
+            const c = myGirls.find(g => g.id === id);
+            if(c) slots.innerHTML += createGirlSVG(c.hair, c.type);
+        });
+        document.getElementById("battleBtn").disabled = selectedIds.length !== 3;
+    }
+
+    function earnMoney() { money += 500; update(); }
+    function startBattle() { alert("勝利！1500クリスタル獲得！"); money += 1500; update(); }
+    update();
+</script>
+</body>
+</html>
